@@ -40,3 +40,6 @@ _tmp/
 # 运行态数据库（本地/容器生成，不能进仓库）
 *.db
 *.db-*
+
+# fault injection reports (local artifacts)
+inject_report*.json

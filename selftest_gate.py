@@ -79,6 +79,14 @@ def main() -> int:
     ok("地板调高后拒答", mode == "reject" and not any(m), f"{mode} {m}")
     os.environ.pop("DOC_GATE_FLOOR")
 
+    # 10) 边界：正好等于阈值必须保留（缺陷注入 F22 就是把它改成 >）
+    m, mode = mask_of([0.80, 0.42, 0.30])
+    ok("正好等于阈值的片段要保留", mode == "strict" and m == [True, True, False], f"{mode} {m}")
+
+    # 11) 边界：略低于阈值（0.4199）在 strict 下必须被截掉
+    m, mode = mask_of([0.80, 0.4199])
+    ok("略低于阈值要截掉", mode == "strict" and m == [True, False], f"{mode} {m}")
+
     print("-" * 70)
     print(f"通过 {PASS} / 失败 {FAIL}")
     return 0 if FAIL == 0 else 1
