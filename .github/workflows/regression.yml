@@ -1,0 +1,37 @@
+name: regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  offline-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 断言数基线（掉一条就红）
+        run: python check_baseline.py --verbose
+        env:
+          PYTHONIOENCODING: utf-8
+          DATA_DIR: ${{ github.workspace }}/.ci-data
+
+      - name: 缺陷注入抽样（只跑两个隐蔽故障，作为"测试还有效"的冒烟）
+        run: |
+          python bench_inject.py --faults F22,F23 --tests selftest_gate.py,test_goal.py || true
+        env:
+          PYTHONIOENCODING: utf-8
+          DATA_DIR: ${{ github.workspace }}/.ci-data

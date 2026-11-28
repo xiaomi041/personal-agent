@@ -1,0 +1,12 @@
+{
+  "generated": "2026-11-29 05:06:55",
+  "files": {
+    "test_goal.py": 58,
+    "test_react.py": 56,
+    "test_resume.py": 47,
+    "test_recovery.py": 35,
+    "selftest_gate.py": 11,
+    "selftest_cite.py": 19
+  },
+  "total": 226
+}
