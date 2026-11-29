@@ -62,7 +62,16 @@ def run_file(name: str, timeout: int = 300) -> dict:
         "seconds": round(time.perf_counter() - t0, 2),
         "ok": p.returncode == 0 and failed == 0,
         "note": "" if m else "没解析到结果行（输出格式变了？）",
+        # 解析失败时最需要看到的是"到底报了什么错"：保留最后几行原始输出，
+        # 否则 CI 里只剩 `-1 / -1 / 失败`，猜不到是 import 失败还是断言失败。
+        "tail": "" if m and p.returncode == 0 else _tail(out),
+        "code": p.returncode,
     }
+
+
+def _tail(text: str, lines: int = 12, width: int = 200) -> str:
+    rows = [r for r in text.splitlines() if r.strip()]
+    return "\n".join(r[:width] for r in rows[-lines:])
 
 
 def load_baseline() -> dict:
@@ -97,6 +106,10 @@ def main() -> int:
               f"{(base if base is not None else '-'):>6}   {verdict}")
         if args.verbose and r["note"]:
             print(f"    ⚠ {r['note']}")
+        if (not r["ok"]) and r.get("tail"):
+            print(f"    退出码 {r.get('code')}，输出末尾：")
+            for line in r["tail"].splitlines():
+                print(f"      | {line}")
 
     total = sum(r["passed"] for r in results if r["passed"] > 0)
     total_base = sum(old.get(r["file"], 0) for r in results) if old else 0
