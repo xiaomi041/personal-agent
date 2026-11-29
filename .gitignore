@@ -48,3 +48,7 @@ inject_report*.json
 tests/api/reports/
 tests/api/allure-results/
 .pytest_cache/
+tests/perf/results.jtl
+tests/perf/jmeter.log
+tests/perf/report/
+tests/ui/.pytest_cache/

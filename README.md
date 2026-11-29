@@ -780,3 +780,72 @@ ow.strftime("%H:%M") 跟库里的字符串
 | [docs/TEST-REPORT.md](docs/TEST-REPORT.md) | 四层测试策略、全部量化结果、未覆盖风险 |
 | [docs/TEST-PROJECT.md](docs/TEST-PROJECT.md) | 一页版项目说明（给面试官看的那一页） |
 | [docs/defects/](docs/defects/) | 6 张缺陷单：BUG-001~004、BUG-005、BUG-006 |
+---
+
+## 🖥 UI 冒烟：Playwright + Chromium
+
+5 条最关键链路，跑的是真实浏览器（headless Chromium），不是 DOM 快照对比：
+
+| 编号 | 链路 | 断言要点 |
+|---|---|---|
+| TC-UI-001 | 未登录 | 只出现口令框，**没有**聊天输入框（防止越权看到私人内容） |
+| TC-UI-002 | 错口令 | 出现「口令不正确」，仍停在登录页 |
+| TC-UI-003 | 对口令 | 进入主界面，标题与 stChatInput 都在 |
+| TC-UI-004 | 侧边栏统计 | 「📊 运行统计」能展开，四个指标都在 |
+| TC-UI-005 | 退出登录 | 回到口令页，聊天输入框消失 |
+
+### 怎么跑
+
+`ash
+python -m playwright install chromium      # 首次，约 150MB
+cd tests/ui && python -m pytest -q          # 5 passed in ~16s
+`
+
+夹具会自己拉一个 Streamlit 进程（随机空闲端口 + 临时 DATA_DIR + 测试口令 uitest-123），
+跑完杀掉、删目录 —— 不碰你本机的真实会话、文档和历史。
+
+### 为什么只做 5 条，且不进 CI
+
+Streamlit 的 DOM 是框架生成的，选择器靠 data-testid 与文本，**框架升级就可能飘**。
+冒烟的价值是"最关键的路通不通"，把 40 条 UI 用例交给它只会烧维护时间。
+不进 CI 的原因也写在这里：浏览器下载 150MB + 每次起一个 Streamlit 进程，
+对"每次 push 都跑"来说性价比不如离线层（226 条）+ 接口层（25 条）。
+
+---
+
+## ⚡ JMeter 压测（与自研压测同口径对照）
+
+	ests/perf/：JMeter 5.6.3 测试计划 + 一个会自动起服务的运行器。
+
+`ash
+cd tests/perf
+python run_jmeter.py --threads 32 --loops 25    # 自动起服务 → 跑 JMeter → 解析 jtl
+`
+
+un_jmeter.py 做三件事：拉一个独立提醒服务（随机端口、临时库、无口令）→ 非 GUI 跑 plan.jmx
+→ **自己解析 jtl** 算 P50/P95/P99、吞吐、错误率。自己解析是为了和 load_test.py 用同一套公式，
+两个工具的数字才可比。
+
+### 实测（同一台机器，JMeter 与本机自研脚本）
+
+| 并发 | 线程数 × 轮数 | 采样 | 请求数 | P50 | P95 | P99 | 吞吐 | 错误 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| GET /alerts | 8×50 | 400 | 400 | 20 ms | 62 ms | 100 ms | 98.7/s | 0 |
+| POST /remind | 8×50 | 400 | 400 | 23 ms | 74 ms | 117 ms | 97.6/s | 0 |
+| GET /alerts | 32×25 | 800 | 800 | 17 ms | 52 ms | 519 ms | 165.4/s | 0 |
+| POST /remind | 32×25 | 800 | 800 | 26 ms | 354 ms | 1194 ms | 162.7/s | 0 |
+
+读法：32 并发时 POST 的 P99 到 1.2 秒、GET 的 P99 到 519 ms —— 瓶颈是 SQLite 写串行化
+（写完再读），不是 HTTP 层；8 并发时两者 P99 都在 120 ms 内。**这批数字用来对比"修 WAL 前后"，
+不代表线上容量。**
+
+### 和自研 load_test.py 的差别
+
+| | load_test.py（自研） | JMeter |
+|---|---|---|
+| 依赖 | 无（标准库线程） | 需要 Java + JMeter |
+| 复用性 | 只压本项目的 3 个接口 | 可压任意 HTTP，支持断言/参数化/分布式 |
+| 报告 | 终端表格 | jtl + 可生成 HTML 报告 |
+| 结论 | 快、够用 | **面试要的是"会用行业工具"** |
+
+两套都留着：日常回归用自研（一秒起、无依赖），对外演示用 JMeter。
