@@ -30,6 +30,17 @@ def list_memos() -> list:
     except OSError:
         return []
 
+
+@tool
+def read_memos() -> str:
+    """列出当前所有备忘。用户问「我的备忘里有什么 / 我之前记了什么」时调用。"""
+    items = [l[2:].strip() if l.startswith("- ") else l.strip() for l in list_memos()]
+    items = [i for i in items if i]
+    if not items:
+        return "备忘里还没有任何条目。"
+    body = "\n".join(f"{i}. {t}" for i, t in enumerate(items, 1))
+    return f"共 {len(items)} 条备忘：\n{body}"
+
 def delete_memo(index: int) -> str:
     """按序号删除某条备忘（序号见 list_memos，从 1 开始）。"""
     try:

@@ -53,7 +53,7 @@ def get_today() -> str:
     )
 
 TOOLS = [
-    get_today, write_memo, write_file, add_todo, list_todos, complete_todo,
+    get_today, write_memo, read_memos, write_file, add_todo, list_todos, complete_todo,
     get_weather, ask_document, extract_fields, compare_documents,
     create_reminder, list_reminders,
     cancel_reminder, web_search, generate_daily_report, schedule_daily_report,
@@ -448,7 +448,7 @@ def _plan_router(state: State) -> str:
 EXECUTOR_PROMPT = SystemMessage(
     "你是执行专员。严格按照计划调用可用工具完成任务："
     "1. 需要日期时先调 get_today；"
-    "2. 需要记录备忘时调 write_memo；"
+    "2. 需要记录备忘时调 write_memo；用户问「我的备忘里有什么」时调 read_memos；"
     "3. 用户询问已上传文档/知识库里的内容时，必须调 ask_document；"
     "3.1 用户要求从文档里提取/整理字段（如甲方、金额、期限）时，调 extract_fields；"
     "3.2 用户要求对比两份文档时，调 compare_documents；"
@@ -477,6 +477,8 @@ EXECUTOR_PROMPT = SystemMessage(
     "12. 收尾时用一行声明你希望下一步去哪：『NEXT: critic』（认为做完了，交评审核对）、"
     "『NEXT: replan』（计划本身有问题，要重新规划）、『NEXT: done』（不需要评审，直接交付）。"
     "不确定就写 NEXT: critic。"
+    "13. 如果这是收到评审意见后的返工：直接给出**完整的答案本体**，不要只写「已按评审意见修正」"
+    "「已补齐出处」这类过程说明——读者只看到这条消息，看不到上一版。"
 )
 
 def _signal(text: str) -> tuple[str, str]:

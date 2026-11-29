@@ -87,11 +87,15 @@ def main_() -> int:
                 continue
             tin_all += res["tin"]
             tout_all += res["tout"]
-            ok = bool(checker(res["ans"], res["trace"]))
+            content_ok = bool(checker(res["ans"], res["trace"]))
+            clean = bt.ended_clean(res)
+            ok = content_ok and clean
             passes += 1 if ok else 0
             if not ok:
                 snippet = (res["ans"] or "").replace("\n", " ")[:120]
-                fails.append(f"#{rep} ✗ {snippet}")
+                tag = (f"[内容{'对' if content_ok else '错'} / "
+                       f"收尾{'正常' if clean else '异常'}({res.get('status') or '-'}/{res.get('next') or '-'})]")
+                fails.append(f"#{rep} ✗ {tag} {snippet}")
             time.sleep(SLEEP)
         rows.append({"name": title, "cat": cat, "pass": passes, "fails": fails})
         print(f"[{idx}/{len(TARGETS)}] {title:<14} {passes}/{REPS}"

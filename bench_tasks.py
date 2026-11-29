@@ -189,7 +189,7 @@ TASKS = [
      lambda a, t: has_amount(a, 10000)),
     ("多轮", "条件更正", ["违约金按 5% 算，20 万的合同要赔多少", "不对，是 3%，重新算"],
      lambda a, t: has_amount(a, 6000)),
-    ("多轮", "概要后追问", ["先告诉我上传了哪几个文档", "第一个文档的签订日期是什么时候"],
+    ("多轮", "概要后追问", ["先告诉我上传了哪几个文档", "《合作协议.pdf》的签订日期是什么时候"],
      lambda a, t: has(a, "2024")),
 
     # ---- 鲁棒（2）
@@ -275,7 +275,28 @@ def run_task(turns: list) -> dict:
         "tout": after["out"] - before["out"],
         "fails": after["fail"] - before["fail"],
         "retried": retried,
+        # 收尾信息：判定只认内容的话，「半路 ABORT 但答案里恰好带关键词」会被算通过
+        "status": res.get("plan_status") or "",
+        "next": res.get("next_hint") or "",
+        "prefix": (ans or "")[:2],
     }
+
+
+CLEAN_NEXT = ("", "done", "critic")
+
+
+def ended_clean(r: dict, allow_ask: bool = False) -> bool:
+    """任务是否「正常走完」：没走 ABORT、没被工具轮次上限截断，下一步交给评审或直接交付。
+
+    澄清类任务本来就应该反问，所以 allow_ask=True 时不把 ASK 当异常。
+    """
+    status = str(r.get("status") or "").strip().lower()
+    nxt = str(r.get("next") or "").strip().lower()
+    if status in ("abort", "blocked"):
+        return False
+    if status == "ask" and not allow_ask:
+        return False
+    return nxt in CLEAN_NEXT
 
 
 def main_() -> int:
@@ -295,17 +316,25 @@ def main_() -> int:
     for cat, name, turns, check in cases:
         try:
             r = run_task(turns)  # 内部已含突发限流重试
-            ok = bool(check(r["ans"], r["trace"]))
+            content_ok = bool(check(r["ans"], r["trace"]))
+            clean = ended_clean(r, allow_ask=(cat == "澄清" or name == "空内容输入"))
+            ok = content_ok and clean
         except Exception as exc:  # 任务级异常本身就是失败
             r = {"ans": f"<异常：{exc}>", "seconds": 0, "calls": 0, "tools": 0,
-                 "tin": 0, "tout": 0, "fails": 1}
-            ok = False
-        r.update(cat=cat, name=name, ok=ok)
+                 "tin": 0, "tout": 0, "fails": 1, "status": "", "next": ""}
+            content_ok = clean = ok = False
+        r.update(cat=cat, name=name, ok=ok, content_ok=content_ok, clean=clean)
         rows.append(r)
         time.sleep(SLEEP_BETWEEN)  # 任务之间喘一口，别把突发限流打成失败
-        mark = "✅" if ok else "❌"
+        if ok:
+            mark = "✅"
+        elif content_ok and not clean:
+            mark = "⚠"
+        else:
+            mark = "❌"
+        extra = "" if ok else f"  [内容{'对' if content_ok else '错'} / 收尾{'正常' if clean else '异常 ' + str(r['status'] or r['next'])}]"
         print(f"  {mark} [{cat}] {name:<12} {r['calls']} 调用 / {r['tools']} 工具 / "
-              f"{r['tin']}+{r['tout']} token / {r['seconds']:.1f}s")
+              f"{r['tin']}+{r['tout']} token / {r['seconds']:.1f}s{extra}")
 
     # ---------------- 汇总
     n = len(rows)
@@ -322,6 +351,9 @@ def main_() -> int:
     print("一、总体")
     print("=" * 72)
     print(f"  任务成功率        {ok_n}/{n} = {ok_n / n * 100:.1f}%")
+    dirty = [r for r in rows if r.get("content_ok") and not r.get("clean")]
+    print(f"  收尾异常          {len(dirty)} 条"
+          + ("（内容对但没正常收尾，按失败计）" if dirty else ""))
     print(f"  平均模型调用      {statistics.mean(calls):.1f} 次/任务")
     print(f"  平均工具调用      {statistics.mean([r['tools'] for r in rows]):.1f} 次/任务")
     print(f"  平均输入 token    {statistics.mean(toks):.0f}（中位 {statistics.median(toks):.0f}）")
