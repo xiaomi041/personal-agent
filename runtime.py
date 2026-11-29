@@ -20,7 +20,9 @@ RETRY_BASE_DELAY = float(os.getenv("LLM_RETRY_DELAY", "1.2"))
 def deepseek_model():
     return ChatOpenAI(
         model="deepseek-chat",
-        api_key=DEEPSEEK_KEY,
+        # 离线环境下允许没有 Key：构造能成功，真发请求才 401。
+        # 这样离线测试（全部 monkeypatch 掉 call_llm）不需要任何密钥就能跑。
+        api_key=DEEPSEEK_KEY or "sk-offline-no-key",
         base_url="https://api.deepseek.com",
         temperature=0.3,
     )
@@ -29,7 +31,7 @@ def deepseek_model():
 def qwen_model():
     return ChatOpenAI(
         model="qwen-plus",
-        api_key=QWEN_KEY,
+        api_key=QWEN_KEY or "sk-offline-no-key",
         base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
         temperature=0.2,
     )

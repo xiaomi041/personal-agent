@@ -13,8 +13,11 @@ load_dotenv()
 # ---------------- 密钥 ----------------
 DEEPSEEK_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 QWEN_KEY = os.getenv("QWEN_API_KEY", "")
-if not DEEPSEEK_KEY or not QWEN_KEY:
-    raise SystemExit("请在 .env 中配置 DEEPSEEK_API_KEY 和 QWEN_API_KEY")
+# 缺密钥不在这里退出：导入 settings 的模块很多（含全部离线测试），
+# 一上来就 SystemExit 会让"没有 Key 就跑不了测试"——而离线套件根本不联网。
+# 真正需要 Key 的地方（模型构造）会带上占位值，真发请求时才会 401。
+MISSING_KEYS = [n for n, v in (("DEEPSEEK_API_KEY", DEEPSEEK_KEY),
+                               ("QWEN_API_KEY", QWEN_KEY)) if not v]
 
 # ---------------- 路径 ----------------
 BASE_DIR = Path(__file__).parent
