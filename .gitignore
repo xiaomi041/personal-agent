@@ -52,3 +52,4 @@ tests/perf/results.jtl
 tests/perf/jmeter.log
 tests/perf/report/
 tests/ui/.pytest_cache/
+tests/ui/debug.log
