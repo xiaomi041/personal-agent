@@ -769,3 +769,14 @@ ow.strftime("%H:%M") 跟库里的字符串
 
 > 没用 JMeter：这台机器没装。指标口径与 JMeter 一致（P50/P95/P99、错误率、吞吐），
 > load_test.py 里的两个请求照抄进 JMeter 就是等价的 HTTP Request。
+---
+
+## 📚 测试相关文档索引
+
+| 文档 | 用途 |
+|---|---|
+| [docs/TC-用例表.md](docs/TC-用例表.md) | 25 条接口用例 + 226 条离线断言 + 8 组端到端，含优先级与执行命令 |
+| [docs/缺陷生命周期.md](docs/缺陷生命周期.md) | 以 BUG-006 走完 新建→确认→分析→修复→验证→关闭，附缺陷单字段规范 |
+| [docs/TEST-REPORT.md](docs/TEST-REPORT.md) | 四层测试策略、全部量化结果、未覆盖风险 |
+| [docs/TEST-PROJECT.md](docs/TEST-PROJECT.md) | 一页版项目说明（给面试官看的那一页） |
+| [docs/defects/](docs/defects/) | 6 张缺陷单：BUG-001~004、BUG-005、BUG-006 |
