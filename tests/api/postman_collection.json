@@ -1,0 +1,139 @@
+{
+  "info": {
+    "name": "PersonalAI 提醒服务",
+    "_postman_id": "8f1b8f1e-0c1e-4a4f-9f0e-alert-api",
+    "description": "提醒 HTTP 服务的三个接口。变量：base=http://127.0.0.1:8600，token 与服务端 APP_PASSWORD 一致。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://127.0.0.1:8600" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 未确认提醒列表",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base}}/alerts", "host": ["{{base}}"], "path": ["alerts"] },
+        "description": "返回未确认提醒数组；前端按这个轮询。"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('是数组', () => pm.expect(pm.response.json()).to.be.an('array'));",
+              "pm.test('元素含 id/content/fired_at', () => {",
+              "  const rows = pm.response.json();",
+              "  if (rows.length) { pm.expect(rows[0]).to.have.all.keys('id','content','fired_at'); }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 投递提醒（成功）",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"Postman 投递：喝水\",\n  \"at\": \"2026-12-01 09:00\",\n  \"repeat\": \"once\",\n  \"token\": \"{{token}}\"\n}"
+        },
+        "url": { "raw": "{{base}}/remind", "host": ["{{base}}"], "path": ["remind"] },
+        "description": "token 仅在服务端配置了 APP_PASSWORD 时校验。"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('ok 为 true', () => pm.expect(pm.response.json().ok).to.eql(true));",
+              "pm.test('回传 id', () => pm.expect(pm.response.json().id).to.be.a('number'));",
+              "pm.collectionVariables.set('reminder_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 投递提醒（缺 content → 400）",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"\",\n  \"at\": \"2026-12-01 09:00\"\n}"
+        },
+        "url": { "raw": "{{base}}/remind", "host": ["{{base}}"], "path": ["remind"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('错误信息提到 content', () => pm.expect(pm.response.json().error).to.include('content'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 时间格式规范化（9:00 → 09:00）",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"一位小时也要能存\",\n  \"at\": \"9:00\",\n  \"repeat\": \"daily\",\n  \"token\": \"{{token}}\"\n}"
+        },
+        "url": { "raw": "{{base}}/remind", "host": ["{{base}}"], "path": ["remind"] }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('入库时间被规范化为 09:00', () => pm.expect(pm.response.json().at).to.eql('09:00'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 确认提醒",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/ack?id={{reminder_id}}",
+          "host": ["{{base}}"],
+          "path": ["ack"],
+          "query": [{ "key": "id", "value": "{{reminder_id}}" }]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('ok 为 true', () => pm.expect(pm.response.json().ok).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

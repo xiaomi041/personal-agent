@@ -43,3 +43,8 @@ _tmp/
 
 # fault injection reports (local artifacts)
 inject_report*.json
+
+# 接口测试产物（CI 里作为 artifact 上传，本地不入库）
+tests/api/reports/
+tests/api/allure-results/
+.pytest_cache/

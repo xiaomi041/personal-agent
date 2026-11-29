@@ -717,3 +717,55 @@ python check_baseline.py --update   # 断言确实变多时，重写基线
 
 自测过这条机制真的会红：把 `test_goal.py` 的基线临时抬到 60 再跑，输出
 `❌ 回归：test_goal.py: 断言数从 60 掉到 58`，退出码 1；改回 58 后恢复 `✅ 无回归`。
+
+---
+
+## 🔌 接口自动化：pytest + allure + 压测
+
+被测对象是项目自带的**提醒 HTTP 服务**（scheduler.start_alert_http_server），
+它是整个服务里唯一"能被别的进程调用"的部分，正好用来做接口层验证：
+
+| 接口 | 用途 |
+|---|---|
+| GET /alerts | 未确认提醒列表（前端轮询） |
+| GET /ack?id=N | 确认某条提醒 |
+| POST /remind | 外部投递提醒（可选 token 鉴权） |
+
+### 怎么跑
+
+`ash
+pip install -r requirements-dev.txt
+cd tests/api
+python -m pytest -q --alluredir=allure-results   # 24 passed / 1 xfailed
+python load_test.py --spawn --n 400 --conc 8     # 压测，自带临时实例
+`
+
+用例分五层：**冒烟**（服务活着）→ **契约**（响应结构与响应头，用 jsonschema 钉死）→
+**业务链路**（投递→入库→确认→列表消失）→ **异常**（缺字段 / 坏 JSON / 未知路径 / 错 token）→
+**数据驱动**（9 组时间与重复规则，含 9:00 这类边界）。
+
+每个用例起**独立进程内服务 + 独立临时库**（端口用 0 让系统分配），互不污染，
+也不会和本机 8600 打架。
+
+### 接口测试真的抓到了两个 bug
+
+1. **每天的提醒永远不触发**：_is_due() 是拿 
+ow.strftime("%H:%M") 跟库里的字符串
+   直接比，而 POST /remind 原样存 "9:00" —— 存进去就永远不等于 "09:00"。
+   一次不报错、静默失效。修法：_parse_at 与新增的 _canonical_at 统一规范化两位小时。
+2. **并发投递返回 500**：SQLite 默认 rollback journal + 5 秒超时，多线程写 /remind
+   时抛 database is locked。压测 32 并发 800 请求，修前 7 个 500、P95 1.96 秒。
+
+### 压测数字（本机，单进程 ThreadingHTTPServer）
+
+| 并发 | 请求数 | 吞吐 | P50 | P95 | P99 | 错误率 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 200 | 68.5 req/s | 11.4 ms | 28.4 ms | 34.0 ms | 0 |
+| 8 | 400 | 676.8 req/s | 7.2 ms | 26.2 ms | 61.9 ms | 0 |
+| 32 | 800 | 481.0 req/s | 13.7 ms | 200.5 ms | 1027.6 ms | 0 |
+
+修 WAL 前后对比（32 并发）：P95 **1960 → 200 ms**、P99 **5723 → 1028 ms**、500 **7 → 0**。
+并发再往上（50+）瓶颈会先出现在 accept 队列，这个数不代表线上能力，只说明"接口本身不慢"。
+
+> 没用 JMeter：这台机器没装。指标口径与 JMeter 一致（P50/P95/P99、错误率、吞吐），
+> load_test.py 里的两个请求照抄进 JMeter 就是等价的 HTTP Request。

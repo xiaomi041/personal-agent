@@ -1,0 +1,6 @@
+# 测试与联调依赖（生产镜像不需要装这些）
+# 安装：pip install -r requirements-dev.txt
+# 用途：tests/api 下的接口自动化（pytest + allure 报告 + 响应结构校验）
+pytest==9.2.0
+allure-pytest==2.16.2
+jsonschema==4.26.0

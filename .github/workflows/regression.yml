@@ -35,3 +35,37 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
           DATA_DIR: ${{ github.workspace }}/.ci-data
+
+  api-suite:
+    # 接口自动化：真起一个提醒服务，用 HTTP 打通 3 个接口
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖（含测试依赖）
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: 接口用例（pytest + allure 原始结果 + junit）
+        working-directory: tests/api
+        run: python -m pytest -q --alluredir=allure-results
+        env:
+          PYTHONIOENCODING: utf-8
+          DATA_DIR: ${{ github.workspace }}/.ci-data-api
+
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-report
+          path: |
+            tests/api/reports/junit-api.xml
+            tests/api/allure-results
+          if-no-files-found: warn
