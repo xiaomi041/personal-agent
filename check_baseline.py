@@ -65,6 +65,9 @@ def run_file(name: str, timeout: int = 300) -> dict:
         # 解析失败时最需要看到的是"到底报了什么错"：保留最后几行原始输出，
         # 否则 CI 里只剩 `-1 / -1 / 失败`，猜不到是 import 失败还是断言失败。
         "tail": "" if m and p.returncode == 0 else _tail(out),
+        # 断言失败时末尾 12 行往往是收尾日志，看不到 `FAIL xxx`；单独捞出来，
+        # 否则 CI 上只知道"挂了一条"，不知道挂的是哪条。
+        "fails": _fails(out),
         "code": p.returncode,
     }
 
@@ -72,6 +75,18 @@ def run_file(name: str, timeout: int = 300) -> dict:
 def _tail(text: str, lines: int = 12, width: int = 200) -> str:
     rows = [r for r in text.splitlines() if r.strip()]
     return "\n".join(r[:width] for r in rows[-lines:])
+
+
+def _fails(text: str, limit: int = 8, width: int = 200) -> list[str]:
+    """挑出断言失败行（各套件统一用 `  FAIL  <名字>  <补充>`）。"""
+    out = []
+    for row in text.splitlines():
+        s = row.strip()
+        if s.startswith("FAIL ") or s.startswith("FAIL\t"):
+            out.append(s[:width])
+            if len(out) >= limit:
+                break
+    return out
 
 
 def load_baseline() -> dict:
@@ -106,6 +121,10 @@ def main() -> int:
               f"{(base if base is not None else '-'):>6}   {verdict}")
         if args.verbose and r["note"]:
             print(f"    ⚠ {r['note']}")
+        if (not r["ok"]) and r.get("fails"):
+            print(f"    失败的断言（{r['failed']} 条中前 {len(r['fails'])} 条）：")
+            for line in r["fails"]:
+                print(f"      {line}")
         if (not r["ok"]) and r.get("tail"):
             print(f"    退出码 {r.get('code')}，输出末尾：")
             for line in r["tail"].splitlines():
