@@ -69,3 +69,41 @@ jobs:
             tests/api/reports/junit-api.xml
             tests/api/allure-results
           if-no-files-found: warn
+
+  ui-smoke:
+    # UI 冒烟：真起一个 Streamlit + 真开一个 Chromium，只验证登录与首页渲染，
+    # 不发一次 LLM 请求（用假 key，避免烧钱也避免依赖网络）。
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: 安装 Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: UI 冒烟（5 条关键链路）
+        run: python -m pytest tests/ui -q -p no:cacheprovider
+        env:
+          PYTHONIOENCODING: utf-8
+          # 只用于把页面渲染出来，冒烟不会真的调用模型
+          DEEPSEEK_API_KEY: sk-ci-dummy
+          QWEN_API_KEY: sk-ci-dummy
+          PLAYWRIGHT_BROWSERS_PATH: "0"
+
+      - name: 上传失败截图
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-failure
+          path: tests/ui/*.png
+          if-no-files-found: ignore
