@@ -98,7 +98,9 @@ jobs:
           # 只用于把页面渲染出来，冒烟不会真的调用模型
           DEEPSEEK_API_KEY: sk-ci-dummy
           QWEN_API_KEY: sk-ci-dummy
-          PLAYWRIGHT_BROWSERS_PATH: "0"
+          # 注意：不要设 PLAYWRIGHT_BROWSERS_PATH。那是 Windows 本机为了绕开
+          # EPERM mkdtemp 才用的；在 CI 上设成 "0" 会让 Playwright 去包目录里找浏览器，
+          # 而 `playwright install` 装在默认缓存里，结果就是 Executable doesn't exist。
 
       - name: 上传失败截图
         if: failure()
