@@ -1,5 +1,8 @@
 # 🤖 眯哥委托智能体（Personal Agent）
 
+![regression](https://github.com/xiaomi041/personal-agent/actions/workflows/regression.yml/badge.svg)
+
+
 基于 **LangGraph 多智能体状态图**的个人委托助手：用自然语言把日常事务（提醒、待办、计划、日报、文档分析、联网搜索等）直接委托给 AI，自动拆解任务、调度工具执行，并由独立评审节点校验结果后回答。
 
 ## ✨ 功能特性
@@ -822,7 +825,8 @@ cd tests/perf
 python run_jmeter.py --threads 32 --loops 25    # 自动起服务 → 跑 JMeter → 解析 jtl
 `
 
-un_jmeter.py 做三件事：拉一个独立提醒服务（随机端口、临时库、无口令）→ 非 GUI 跑 plan.jmx
+
+un_jmeter.py 做三件事：拉一个独立提醒服务（随机端口、临时库、无口令）→ 非 GUI 跑 plan.jmx
 → **自己解析 jtl** 算 P50/P95/P99、吞吐、错误率。自己解析是为了和 load_test.py 用同一套公式，
 两个工具的数字才可比。
 

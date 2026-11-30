@@ -1,6 +1,8 @@
 # 测试与联调依赖（生产镜像不需要装这些）
 # 安装：pip install -r requirements-dev.txt
-# 用途：tests/api 下的接口自动化（pytest + allure 报告 + 响应结构校验）
+# 用途：tests/api 的接口自动化（pytest + allure 报告 + 响应结构校验）
+#       tests/ui 的 UI 冒烟（playwright，装完还要 `python -m playwright install chromium`）
 pytest==9.2.0
 allure-pytest==2.16.2
 jsonschema==4.26.0
+playwright==1.65.2
